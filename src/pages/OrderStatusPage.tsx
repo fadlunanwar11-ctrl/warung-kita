@@ -141,6 +141,13 @@ export function OrderStatusPage() {
                   </p>
                 </div>
               </div>
+              <div className="mt-4 rounded-xl border border-stone-100 p-4">
+                <p className="text-xs text-stone-500">Status pembayaran QRIS</p>
+                <p className={`mt-1 text-sm font-semibold ${result.payment_status === 'paid' ? 'text-emerald-700' : 'text-amber-700'}`}>
+                  {result.payment_status === 'paid' ? 'Pembayaran berhasil diterima' : result.payment_status === 'expired' ? 'QRIS kedaluwarsa' : result.payment_status === 'failed' ? 'Pembayaran gagal' : 'Menunggu pembayaran'}
+                </p>
+                {result.paid_at && <p className="mt-1 text-xs text-stone-400">Dibayar pada {formatDate(result.paid_at)}</p>}
+              </div>
               <h2 className="mt-5 font-bold text-stone-900">Rincian produk</h2>
               <div className="mt-3 space-y-3">
                 {result.items.map((item, index) => (

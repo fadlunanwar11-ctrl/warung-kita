@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ErrorState, EmptyState } from '../components/Feedback'
 import { Icon } from '../components/Icon'
@@ -36,6 +36,41 @@ export function CheckoutPage() {
   const [order, setOrder] = useState<CreatedOrder | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [paymentStatus, setPaymentStatus] = useState<'pending' | 'paid' | 'expired' | 'failed'>('pending')
+
+  useEffect(() => {
+    if (!order || !supabase) return
+
+    const client = supabase
+    let active = true
+
+    const timer = window.setInterval(async () => {
+      const { data, error: statusError } = await client.rpc(
+        'check_order_status',
+        { p_order_code: order.order_code },
+      )
+
+      if (!active || statusError) return
+
+      const row = Array.isArray(data) ? data[0] : null
+
+      if (row?.payment_status === 'paid') {
+        setPaymentStatus('paid')
+        window.clearInterval(timer)
+      } else if (
+        row?.payment_status === 'expired' ||
+        row?.payment_status === 'failed'
+      ) {
+        setPaymentStatus(row.payment_status)
+        window.clearInterval(timer)
+      }
+    }, 5000)
+
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [order])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -99,15 +134,7 @@ export function CheckoutPage() {
   }
 
   if (order) {
-    const sellerNumber = sellerWhatsApp.replace(/\D/g, '')
-    const message = encodeURIComponent(
-      `Halo, saya ingin konfirmasi pesanan ${order.order_code}. Total pesanan ${formatRupiah(order.total_amount)}.`,
-    )
-    const whatsappUrl = sellerNumber
-      ? `https://wa.me/${sellerNumber}?text=${message}`
-      : null
-
-    return (
+      return (
       <div className="mx-auto max-w-2xl">
         <div className="overflow-hidden rounded-4xl border border-stone-100 bg-white">
           <div className="bg-[#263d33] px-6 py-9 text-center text-white sm:px-10">
@@ -147,62 +174,30 @@ export function CheckoutPage() {
               </span>
             </div>
 
-            <div className="rounded-2xl border border-stone-100 p-4">
-              <h2 className="font-bold text-stone-900">Pembayaran transfer</h2>
-              <p className="mt-1 text-xs leading-5 text-stone-500">
-                Transfer sesuai nominal di atas. Pastikan nama penerima cocok
-                sebelum mengirim pembayaran.
+            <div className="rounded-2xl border border-stone-100 p-4 text-center">
+              <h2 className="font-bold text-stone-900">Bayar manual via QR DANA</h2>
+              <p className="mt-1 text-xs text-stone-500">
+                Scan QR berikut dan masukkan nominal {formatRupiah(order.total_amount)} secara manual.
               </p>
-              <dl className="mt-4 space-y-3 text-sm">
-                <div className="flex justify-between gap-4">
-                  <dt className="text-stone-500">Bank</dt>
-                  <dd className="font-semibold text-stone-800">
-                    {import.meta.env.VITE_BANK_NAME || 'Atur VITE_BANK_NAME'}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-stone-500">Nomor rekening</dt>
-                  <dd className="font-semibold text-stone-800">
-                    {import.meta.env.VITE_BANK_ACCOUNT_NUMBER ||
-                      'Atur VITE_BANK_ACCOUNT_NUMBER'}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-stone-500">Atas nama</dt>
-                  <dd className="text-right font-semibold text-stone-800">
-                    {import.meta.env.VITE_BANK_ACCOUNT_NAME ||
-                      'Atur VITE_BANK_ACCOUNT_NAME'}
-                  </dd>
-                </div>
-              </dl>
+              {paymentStatus === 'pending' && <img alt="QR DANA untuk pembayaran manual" className="mx-auto mt-4 max-h-72 w-full object-contain" src="/qris.jpeg" />}
+              {paymentStatus === 'paid' && <p className="mt-4 rounded-xl bg-emerald-50 p-4 font-semibold text-emerald-800">Pembayaran berhasil diterima. Pesanan kamu sedang diproses!</p>}
+              {paymentStatus === 'expired' && <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Pembayaran kedaluwarsa. Hubungi penjual untuk bantuan.</p>}
+              {paymentStatus === 'failed' && <p className="mt-4 rounded-xl bg-rose-50 p-4 text-sm text-rose-800">Pembayaran gagal atau dibatalkan. Hubungi penjual.</p>}
+              <p className="mt-3 text-xs text-stone-400">
+                Pembayaran diverifikasi manual oleh penjual. Status pesanan diperbarui setelah pembayaran dikonfirmasi.
+              </p>
+              {sellerWhatsApp && (
+                <a
+                  className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-[#28785f] px-4 text-sm font-bold text-white transition hover:bg-[#1d604c]"
+                  href={`https://wa.me/${sellerWhatsApp}?text=${encodeURIComponent(`Halo, saya sudah membayar pesanan ${order.order_code} sebesar ${formatRupiah(order.total_amount)}. Saya akan mengirim bukti pembayarannya.`)}`}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  Konfirmasi via WhatsApp
+                </a>
+              )}
             </div>
 
-            {import.meta.env.VITE_QRIS_IMAGE_URL && (
-              <div className="rounded-2xl border border-stone-100 p-4">
-                <h2 className="font-bold text-stone-900">Pembayaran QRIS</h2>
-                <img
-                  alt="Kode pembayaran QRIS"
-                  className="mx-auto mt-3 max-h-64 rounded-xl object-contain"
-                  src={import.meta.env.VITE_QRIS_IMAGE_URL}
-                />
-              </div>
-            )}
-
-            {whatsappUrl ? (
-              <a
-                className="flex h-12 items-center justify-center gap-2 rounded-full bg-[#28785f] px-4 text-sm font-bold text-white transition hover:bg-[#1d604c]"
-                href={whatsappUrl}
-                rel="noreferrer"
-                target="_blank"
-              >
-                Konfirmasi via WhatsApp
-              </a>
-            ) : (
-              <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                Atur nomor penjual pada `VITE_SELLER_WHATSAPP` untuk mengaktifkan
-                tombol konfirmasi.
-              </p>
-            )}
             <p className="text-center text-xs leading-5 text-stone-400">
               Simpan kode pesanan untuk memantau status. Jangan membagikan kode
               ini kepada orang lain.

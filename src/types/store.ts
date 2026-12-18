@@ -28,6 +28,9 @@ export type OrderStatusResult = {
   status: OrderStatus
   total_amount: number
   created_at: string
+  payment_status: 'unpaid' | 'pending' | 'paid' | 'expired' | 'failed'
+  payment_expires_at: string | null
+  paid_at: string | null
   items: Array<{
     product_name: string
     quantity: number
