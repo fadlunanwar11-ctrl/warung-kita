@@ -99,7 +99,6 @@ Deno.serve(async (request) => {
         payment_provider: "midtrans",
         payment_reference: gateway.transaction_id ?? order.order_code,
         payment_qr_string: gateway.qr_string,
-      qr_url: qrUrl,
         payment_qr_url: qrUrl,
         payment_status: "pending",
         payment_expires_at: expiresAt,
@@ -113,6 +112,7 @@ Deno.serve(async (request) => {
 
     return json({
       qr_string: gateway.qr_string,
+      qr_url: qrUrl,
       expires_at: expiresAt,
       payment_status: "pending",
     });

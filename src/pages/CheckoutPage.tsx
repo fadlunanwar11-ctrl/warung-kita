@@ -6,6 +6,7 @@ import { useCart } from '../features/cart/cartContext'
 import { formatRupiah } from '../lib/format'
 import {
   isSupabaseConfigured,
+  sellerWhatsApp,
   supabase,
 } from '../lib/supabase'
 
@@ -35,42 +36,40 @@ export function CheckoutPage() {
   const [order, setOrder] = useState<CreatedOrder | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [qrUrl, setQrUrl] = useState<string | null>(null)
-  const [qrLoading, setQrLoading] = useState(false)
-  const [qrError, setQrError] = useState<string | null>(null)
   const [paymentStatus, setPaymentStatus] = useState<'pending' | 'paid' | 'expired' | 'failed'>('pending')
-  const [expiresAt, setExpiresAt] = useState<string | null>(null)
 
   useEffect(() => {
     if (!order || !supabase) return
+
+    const client = supabase
     let active = true
-    const createQr = async () => {
-      setQrLoading(true)
-      const { data, error: invokeError } = await supabase.functions.invoke('create-midtrans-qris', { body: { order_id: order.order_id } })
-      if (!active) return
-      setQrLoading(false)
-      if (invokeError || !data?.qr_url) {
-        setQrError(data?.error ?? invokeError?.message ?? 'QRIS gagal dibuat. Silakan hubungi penjual.')
-        return
-      }
-      setQrUrl(data.qr_url)
-      setExpiresAt(data.expires_at ?? null)
-      setPaymentStatus(data.payment_status ?? 'pending')
-    }
-    void createQr()
+
     const timer = window.setInterval(async () => {
-      const { data, error: statusError } = await supabase.rpc('check_order_status', { p_order_code: order.order_code })
+      const { data, error: statusError } = await client.rpc(
+        'check_order_status',
+        { p_order_code: order.order_code },
+      )
+
       if (!active || statusError) return
+
       const row = Array.isArray(data) ? data[0] : null
+
       if (row?.payment_status === 'paid') {
         setPaymentStatus('paid')
         window.clearInterval(timer)
-      } else if (row?.payment_status === 'expired' || row?.payment_status === 'failed') {
+      } else if (
+        row?.payment_status === 'expired' ||
+        row?.payment_status === 'failed'
+      ) {
         setPaymentStatus(row.payment_status)
         window.clearInterval(timer)
       }
     }, 5000)
-    return () => { active = false; window.clearInterval(timer) }
+
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
   }, [order])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -176,16 +175,27 @@ export function CheckoutPage() {
             </div>
 
             <div className="rounded-2xl border border-stone-100 p-4 text-center">
-              <h2 className="font-bold text-stone-900">Bayar otomatis dengan QRIS</h2>
-              <p className="mt-1 text-xs text-stone-500">Pindai QRIS berikut. Nominal pembayaran sudah otomatis sesuai total pesanan.</p>
-              {qrLoading && <p className="py-8 text-sm text-stone-500">Membuat QRIS pembayaran...</p>}
-              {qrError && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{qrError}</p>}
-              {qrUrl && paymentStatus === 'pending' && <img alt="QRIS pembayaran dinamis" className="mx-auto mt-4 max-h-72 w-full object-contain" src={qrUrl} />}
+              <h2 className="font-bold text-stone-900">Bayar manual via QR DANA</h2>
+              <p className="mt-1 text-xs text-stone-500">
+                Scan QR berikut dan masukkan nominal {formatRupiah(order.total_amount)} secara manual.
+              </p>
+              {paymentStatus === 'pending' && <img alt="QR DANA untuk pembayaran manual" className="mx-auto mt-4 max-h-72 w-full object-contain" src="/qris.jpeg" />}
               {paymentStatus === 'paid' && <p className="mt-4 rounded-xl bg-emerald-50 p-4 font-semibold text-emerald-800">Pembayaran berhasil diterima. Pesanan kamu sedang diproses!</p>}
-              {paymentStatus === 'expired' && <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">QRIS sudah kedaluwarsa. Hubungi penjual untuk membuat pembayaran baru.</p>}
+              {paymentStatus === 'expired' && <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Pembayaran kedaluwarsa. Hubungi penjual untuk bantuan.</p>}
               {paymentStatus === 'failed' && <p className="mt-4 rounded-xl bg-rose-50 p-4 text-sm text-rose-800">Pembayaran gagal atau dibatalkan. Hubungi penjual.</p>}
-              {expiresAt && paymentStatus === 'pending' && <p className="mt-3 text-xs text-stone-500">Berlaku sampai {new Date(expiresAt).toLocaleString('id-ID')}</p>}
-              <p className="mt-3 text-xs text-stone-400">Status pembayaran diperbarui otomatis. Jangan tutup halaman sampai pembayaran terkonfirmasi.</p>
+              <p className="mt-3 text-xs text-stone-400">
+                Pembayaran diverifikasi manual oleh penjual. Status pesanan diperbarui setelah pembayaran dikonfirmasi.
+              </p>
+              {sellerWhatsApp && (
+                <a
+                  className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-[#28785f] px-4 text-sm font-bold text-white transition hover:bg-[#1d604c]"
+                  href={`https://wa.me/${sellerWhatsApp}?text=${encodeURIComponent(`Halo, saya sudah membayar pesanan ${order.order_code} sebesar ${formatRupiah(order.total_amount)}. Saya akan mengirim bukti pembayarannya.`)}`}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  Konfirmasi via WhatsApp
+                </a>
+              )}
             </div>
 
             <p className="text-center text-xs leading-5 text-stone-400">
