@@ -17,10 +17,10 @@ async function sha512(value: string) {
 Deno.serve(async (request) => {
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
-  const signatureSecret = Deno.env.get("MIDTRANS_SIGNATURE_KEY");
+  const serverKey = Deno.env.get("MIDTRANS_SERVER_KEY");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!signatureSecret || !supabaseUrl || !serviceRoleKey) {
+  if (!serverKey || !supabaseUrl || !serviceRoleKey) {
     return json({ error: "Webhook is not configured." }, 500);
   }
 
@@ -35,7 +35,7 @@ Deno.serve(async (request) => {
       typeof signature_key !== "string"
     ) return json({ error: "Invalid notification." }, 400);
 
-    const expected = await sha512(order_id + status_code + gross_amount + signatureSecret);
+    const expected = await sha512(order_id + status_code + gross_amount + serverKey);
     if (expected !== signature_key) return json({ error: "Invalid signature." }, 401);
 
     const admin = createClient(supabaseUrl, serviceRoleKey, {
