@@ -1,4 +1,6 @@
-create or replace function public.check_order_status(p_order_code text)
+drop function if exists public.check_order_status(text);
+
+create function public.check_order_status(p_order_code text)
 returns table (
   order_code text,
   status text,
