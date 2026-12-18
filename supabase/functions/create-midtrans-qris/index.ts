@@ -51,6 +51,7 @@ Deno.serve(async (request) => {
     ) {
       return json({
         qr_string: order.payment_qr_string,
+        qr_url: null,
         expires_at: order.payment_expires_at,
         payment_status: order.payment_status,
       });
@@ -80,7 +81,10 @@ Deno.serve(async (request) => {
     });
 
     const gateway = await gatewayResponse.json();
-    if (!gatewayResponse.ok || typeof gateway.qr_string !== "string") {
+    const qrUrl = Array.isArray(gateway.actions)
+      ? gateway.actions.find((action: { name?: string }) => action.name === "generate-qr-code")?.url
+      : null;
+    if (!gatewayResponse.ok || typeof gateway.qr_string !== "string" || typeof qrUrl !== "string") {
       console.error("Midtrans charge failed", gateway);
       return json({ error: "QRIS could not be created. Please contact the store." }, 502);
     }
@@ -95,6 +99,8 @@ Deno.serve(async (request) => {
         payment_provider: "midtrans",
         payment_reference: gateway.transaction_id ?? order.order_code,
         payment_qr_string: gateway.qr_string,
+      qr_url: qrUrl,
+        payment_qr_url: qrUrl,
         payment_status: "pending",
         payment_expires_at: expiresAt,
       })
