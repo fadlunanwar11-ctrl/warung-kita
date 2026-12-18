@@ -6,7 +6,6 @@ import { useCart } from '../features/cart/cartContext'
 import { formatRupiah } from '../lib/format'
 import {
   isSupabaseConfigured,
-  sellerWhatsApp,
   supabase,
 } from '../lib/supabase'
 
@@ -136,15 +135,7 @@ export function CheckoutPage() {
   }
 
   if (order) {
-    const sellerNumber = sellerWhatsApp.replace(/\D/g, '')
-    const message = encodeURIComponent(
-      `Halo, saya ingin konfirmasi pesanan ${order.order_code}. Total pesanan ${formatRupiah(order.total_amount)}.`,
-    )
-    const whatsappUrl = sellerNumber
-      ? `https://wa.me/${sellerNumber}?text=${message}`
-      : null
-
-    return (
+      return (
       <div className="mx-auto max-w-2xl">
         <div className="overflow-hidden rounded-4xl border border-stone-100 bg-white">
           <div className="bg-[#263d33] px-6 py-9 text-center text-white sm:px-10">
