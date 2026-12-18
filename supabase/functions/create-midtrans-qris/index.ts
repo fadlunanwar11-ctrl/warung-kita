@@ -35,7 +35,7 @@ Deno.serve(async (request) => {
     });
     const { data: order, error: orderError } = await admin
       .from("orders")
-      .select("id, order_code, total_amount, status, payment_reference, payment_qr_string, payment_status, payment_expires_at")
+      .select("id, order_code, total_amount, status, payment_reference, payment_qr_string, payment_qr_url, payment_status, payment_expires_at")
       .eq("id", order_id)
       .maybeSingle();
 
@@ -51,7 +51,7 @@ Deno.serve(async (request) => {
     ) {
       return json({
         qr_string: order.payment_qr_string,
-        qr_url: null,
+        qr_url: order.payment_qr_url,
         expires_at: order.payment_expires_at,
         payment_status: order.payment_status,
       });
